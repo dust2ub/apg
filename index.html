@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AI 입력 전 민감정보를 브라우저 안에서 확인합니다.">
+  <title>AI Privacy Guard</title>
+  <style>
+    :root { --bg:#f4f7fb;--surface:#fff;--text:#111b30;--muted:#64708a;--line:#dce3ee;--safe:#15803d;--safe-bg:#eaf8ef;--caution:#a16207;--caution-bg:#fff8dd;--high:#b42318;--high-bg:#fff0ee; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--text); background:var(--bg); font-family:Arial,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; }
+    button,textarea { font:inherit; }
+    .page { min-height:100vh; padding:24px 16px 48px; }
+    .guard { width:min(100%,720px); margin:auto; }
+    .hero { padding:20px 4px 28px; }
+    .brand-row,.field-heading,.risk-card,.detection-item { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .brand { font-size:13px; font-weight:800; letter-spacing:.04em; }.brand b{color:#2563eb}
+    .local,.risk-badge { border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.07em; white-space:nowrap; }
+    .local { color:#2756a7; background:#e6efff; padding:7px 10px; }
+    h1 { margin:30px 0 12px; font-size:clamp(32px,8vw,52px); line-height:1.12; letter-spacing:-.055em; }
+    .hero p { margin:0;color:var(--muted);font-size:16px; }
+    .input-card,.result-card,.risk-card,.empty { border:1px solid var(--line); background:var(--surface); border-radius:18px; }
+    .input-card,.result-card { padding:18px; }.field-heading{margin-bottom:10px;font-size:14px;font-weight:700}.field-heading span{color:var(--muted);font-size:12px;font-weight:500}
+    textarea { display:block;width:100%;min-height:190px;resize:vertical;border:1px solid #c8d2e0;border-radius:12px;padding:14px;color:var(--text);line-height:1.55;outline:0; }
+    textarea:focus{border-color:#2563eb;box-shadow:0 0 0 3px #dbeafe}textarea::placeholder{color:#94a3b8}
+    .help,.error{margin:10px 0 0;font-size:13px}.help{color:var(--muted)}.error{color:var(--high);font-weight:700}
+    .empty { margin-top:18px;padding:28px 20px;text-align:center;color:var(--muted) }.empty span{display:block;color:#2563eb;font-size:24px}.empty p{margin:8px 0 0}
+    .risk-card { margin-top:18px;padding:16px 18px;align-items:flex-start }.risk-card.safe{border-color:#b9e6c7;background:var(--safe-bg)}.risk-card.caution{border-color:#f1dc8b;background:var(--caution-bg)}.risk-card.high{border-color:#ffc5bd;background:var(--high-bg)}
+    .risk-badge { padding:8px 10px;color:var(--safe);background:#d6f1df }.caution .risk-badge{color:var(--caution);background:#ffedb0}.high .risk-badge{color:var(--high);background:#ffd9d3}.risk-card strong{display:block;font-size:15px}.risk-card p{margin:5px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+    .result-card{margin-top:18px}h2{margin:0 0 13px;font-size:15px;letter-spacing:-.02em}.detection-list{margin:0;padding:0;list-style:none}.detection-item{padding:12px 0;border-top:1px solid var(--line);font-size:14px}.detection-item:first-child{border-top:0;padding-top:0}.detection-item:last-child{padding-bottom:0}code{overflow-wrap:anywhere;color:#34435e;font-size:13px}
+    pre{margin:0;max-height:220px;overflow:auto;padding:14px;border:1px solid var(--line);border-radius:12px;background:#f8fafc;color:#29364d;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.copy{width:100%;margin-top:12px;border:0;border-radius:10px;padding:13px 16px;background:#172554;color:#fff;font-weight:800;cursor:pointer}.copy:hover{background:#1e3a8a}.copy:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}.notice{margin:24px 4px 0;color:var(--muted);font-size:12px;line-height:1.55}
+    @media(max-width:420px){.page{padding:14px 12px 32px}.hero{padding:14px 2px 22px}.brand-row,.risk-card{align-items:flex-start}.risk-card{flex-direction:column}.local{font-size:10px}h1{margin-top:25px}}
+  </style>
+</head>
+<body>
+  <main class="page"><section class="guard" aria-labelledby="title">
+    <header class="hero"><div class="brand-row"><span class="brand"><b>◉</b> AI PRIVACY GUARD</span><span class="local">LOCAL ONLY</span></div><h1 id="title">AI에 보내기 전,<br>민감정보를 확인하세요.</h1><p>입력한 텍스트는 이 브라우저 안에서만 분석돼요.</p></header>
+    <section class="input-card"><div class="field-heading"><label for="source">AI에 입력할 텍스트</label><span id="count">0 / 10,000</span></div><textarea id="source" maxlength="10000" aria-describedby="input-help input-error" placeholder="AI에 보내려는 문장을 입력하거나 붙여넣으세요."></textarea><p id="input-help" class="help">입력 내용은 저장되거나 외부로 전송되지 않아요.</p><p id="input-error" class="error" hidden>한 번에 10,000자까지 확인할 수 있어요.</p></section>
+    <section id="empty" class="empty" aria-live="polite"><span aria-hidden="true">⌁</span><p>텍스트를 입력하거나 붙여넣어 확인하세요.</p></section>
+    <section id="results" hidden aria-live="polite">
+      <div id="risk" class="risk-card safe"><span id="badge" class="risk-badge">● 안전</span><div><strong id="summary">0개의 민감정보를 찾았어요.</strong><p id="risk-copy">현재 탐지된 민감정보가 없어요.</p></div></div>
+      <section id="found-card" class="result-card" hidden><h2>발견한 정보</h2><ul id="found" class="detection-list"></ul></section>
+      <section id="sanitized-card" class="result-card" hidden><h2>안전한 대체문</h2><pre id="sanitized"></pre><button id="copy" class="copy" type="button">안전한 텍스트 복사</button><p id="copy-error" class="error" hidden>복사하지 못했어요. 직접 선택해 복사해 주세요.</p></section>
+    </section>
+    <footer class="notice">정규표현식 기반의 보조 점검이에요. 모든 민감정보를 완벽히 찾아내지는 못할 수 있어요.</footer>
+  </section></main>
+  <script>
+    (() => {
+      const LIMIT = 10000;
+      const source = document.querySelector('#source');
+      const count = document.querySelector('#count');
+      const empty = document.querySelector('#empty');
+      const results = document.querySelector('#results');
+      const risk = document.querySelector('#risk');
+      const badge = document.querySelector('#badge');
+      const summary = document.querySelector('#summary');
+      const riskCopy = document.querySelector('#risk-copy');
+      const foundCard = document.querySelector('#found-card');
+      const found = document.querySelector('#found');
+      const sanitizedCard = document.querySelector('#sanitized-card');
+      const sanitized = document.querySelector('#sanitized');
+      const copy = document.querySelector('#copy');
+      const copyError = document.querySelector('#copy-error');
+      const inputError = document.querySelector('#input-error');
+      let timer;
+      let lastResult = { detections: [], sanitizedText: '' };
+
+      const rules = [
+        { type:'apiKey', label:'API Key', pattern:/(?:sk-proj-|sk-|AIza|ghp_|github_pat_)[A-Za-z0-9_-]{16,}/g, replacement:'[API_KEY]', priority:3 },
+        { type:'email', label:'이메일 주소', pattern:/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, replacement:'[이메일]', priority:2 },
+        { type:'phone', label:'전화번호', pattern:/(?<!\d)(?:01[016789]|02|0[3-6][1-5])[- ]?\d{3,4}[- ]?\d{4}(?!\d)/g, replacement:'[전화번호]', priority:1 }
+      ];
+
+      function mask(type, value) {
+        if (type === 'email') { const at = value.indexOf('@'); return value.slice(0, 2) + '***@' + value.slice(at + 1); }
+        if (type === 'phone') { const d = value.replace(/\D/g, ''); return d.slice(0, 3) + '-****-**' + d.slice(-2); }
+        const prefix = value.startsWith('sk-proj-') ? 'sk-p' : value.slice(0, 4);
+        return prefix + '••••••••' + value.slice(-4);
+      }
+      function overlaps(a, b) { return a.start < b.end && b.start < a.end; }
+      function analyze(text) {
+        const candidates = [];
+        rules.forEach(rule => {
+          rule.pattern.lastIndex = 0;
+          for (const match of text.matchAll(rule.pattern)) {
+            const value = match[0], start = match.index || 0;
+            candidates.push({ type:rule.type, label:rule.label, start, end:start + value.length, masked:mask(rule.type, value), replacement:rule.replacement, priority:rule.priority });
+          }
+        });
+        const detections = candidates.sort((a,b) => b.priority-a.priority || a.start-b.start).reduce((accepted, candidate) => {
+          if (!accepted.some(existing => overlaps(existing, candidate))) accepted.push(candidate);
+          return accepted;
+        }, []).sort((a,b) => a.start-b.start);
+        const sanitizedText = [...detections].sort((a,b) => b.start-a.start).reduce((output, detection) => output.slice(0,detection.start) + detection.replacement + output.slice(detection.end), text);
+        return { detections, sanitizedText };
+      }
+      function render() {
+        const text = source.value;
+        count.textContent = text.length.toLocaleString() + ' / ' + LIMIT.toLocaleString();
+        empty.hidden = Boolean(text); results.hidden = !text;
+        if (!text) return;
+        lastResult = analyze(text);
+        const hasKey = lastResult.detections.some(d => d.type === 'apiKey');
+        const level = hasKey ? 'high' : lastResult.detections.length ? 'caution' : 'safe';
+        const copyByLevel = { safe:['안전','현재 탐지된 민감정보가 없어요.'], caution:['주의','개인정보가 포함되어 있을 수 있어요. 필요한 경우 제거해 주세요.'], high:['높음','API Key가 포함되어 있어요. AI에 보내기 전에 반드시 제거하세요.'] };
+        risk.className = 'risk-card ' + level;
+        badge.textContent = '● ' + copyByLevel[level][0];
+        summary.textContent = lastResult.detections.length + '개의 민감정보를 찾았어요.';
+        riskCopy.textContent = copyByLevel[level][1];
+        found.replaceChildren();
+        lastResult.detections.forEach(detection => { const item = document.createElement('li'); item.className='detection-item'; const label=document.createElement('span'); label.textContent=detection.label; const value=document.createElement('code'); value.textContent=detection.masked; item.append(label,value); found.append(item); });
+        const showDetails = lastResult.detections.length > 0;
+        foundCard.hidden = !showDetails; sanitizedCard.hidden = !showDetails;
+        sanitized.textContent = lastResult.sanitizedText;
+        copyError.hidden = true;
+      }
+      source.addEventListener('input', () => { inputError.hidden = source.value.length <= LIMIT; clearTimeout(timer); timer = setTimeout(render, 150); });
+      source.addEventListener('paste', () => { setTimeout(() => { inputError.hidden = source.value.length <= LIMIT; }, 0); });
+      copy.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(lastResult.sanitizedText); copy.textContent='복사했어요'; copyError.hidden=true; }
+        catch { copyError.hidden=false; const area=document.createElement('textarea'); area.value=lastResult.sanitizedText; document.body.append(area); area.select(); try { document.execCommand('copy'); copy.textContent='복사했어요'; copyError.hidden=true; } catch { /* Fallback message remains visible. */ } area.remove(); }
+        setTimeout(() => { copy.textContent='안전한 텍스트 복사'; }, 2000);
+      });
+    })();
+  </script>
+</body>
+</html>
